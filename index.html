@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolitiCompass — Descubra seu posicionamento político</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:            #0a1628;
+      --surface:       #0f2040;
+      --surface2:      #162a52;
+      --accent:        #C9A84C;
+      --accent-dim:    rgba(201,168,76,0.12);
+      --accent-border: rgba(201,168,76,0.28);
+      --text:          #dde4f0;
+      --muted:         #7a8ba8;
+      --border:        #1e3254;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      background: var(--surface);
+      border-bottom: 2px solid var(--accent);
+      padding: 0.85rem 2rem;
+      display: flex;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .logo {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.3rem;
+      font-weight: bold;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+    .logo span { color: var(--text); font-weight: 400; }
+
+    /* ── SCREENS ── */
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 700px;
+      padding: 1.75rem 1.25rem 5rem;
+      animation: fadeUp 0.3s ease;
+    }
+    .screen.active { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── INTRO ── */
+    .hero {
+      text-align: center;
+      padding: 2rem 0 1.75rem;
+    }
+    .hero h1 {
+      font-family: Georgia, serif;
+      font-size: clamp(2rem, 6vw, 3rem);
+      color: var(--accent);
+      margin-bottom: 0.4rem;
+    }
+    .hero p { color: var(--muted); font-size: 1.05rem; }
+
+    .axes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin: 1.25rem 0;
+    }
+    .axis-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.1rem 1.15rem;
+    }
+    .axis-card h3 {
+      font-family: Georgia, serif;
+      color: var(--accent);
+      font-size: 0.92rem;
+      margin-bottom: 0.55rem;
+    }
+    .axis-card p { color: var(--muted); font-size: 0.82rem; line-height: 1.55; }
+    .axis-card strong { color: var(--text); }
+
+    .info-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      color: var(--muted);
+      font-size: 0.875rem;
+      line-height: 1.7;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ── PROGRESS ── */
+    .progress-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1.2rem;
+      margin-bottom: 0.7rem;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.45rem;
+    }
+    .progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+
+    /* ── PL BANNER ── */
+    .pl-banner {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 0.8rem 1.1rem;
+      margin-bottom: 0.7rem;
+      font-size: 0.875rem;
+      color: var(--muted);
+      display: none;
+    }
+    .pl-banner strong { display: block; color: var(--accent); margin-bottom: 0.2rem; font-size: 0.9rem; }
+
+    /* ── QUESTION ── */
+    .question-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.4rem 1.2rem;
+      margin-bottom: 0.9rem;
+    }
+    .q-tag {
+      font-size: 0.72rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      font-weight: 600;
+      margin-bottom: 0.8rem;
+    }
+    .q-text {
+      font-family: Georgia, serif;
+      font-size: 1.07rem;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    /* ── ANSWERS ── */
+    .answers { display: flex; flex-direction: column; gap: 0.48rem; margin-bottom: 1.1rem; }
+
+    .ans-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.78rem 1.1rem;
+      color: var(--text);
+      font-size: 0.91rem;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .ans-btn:hover { background: var(--surface2); border-color: rgba(201,168,76,0.45); }
+    .ans-btn.sel   { background: var(--accent-dim); border-color: var(--accent); color: #e0c878; }
+
+    .dot {
+      width: 9px; height: 9px;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .ans-btn.sel .dot { background: var(--accent); border-color: var(--accent); }
+
+    /* ── BUTTONS ── */
+    .nav-row { display: flex; gap: 0.7rem; align-items: center; }
+    .ml { margin-left: auto; }
+
+    .btn {
+      padding: 0.68rem 1.45rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.14s;
+      white-space: nowrap;
+    }
+    .btn-p { background: var(--accent); color: #0a1628; }
+    .btn-p:hover:not(:disabled) { background: #d8b85a; }
+    .btn-s { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .btn-s:hover:not(:disabled) { border-color: var(--muted); color: var(--text); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-lg { padding: 0.88rem 2.2rem; font-size: 1rem; }
+
+    /* ── RESULT ── */
+    .map-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    #map-canvas { max-width: 100%; border-radius: 4px; }
+    .coords { font-size: 0.77rem; color: var(--muted); }
+
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.4rem 1.2rem;
+      margin-bottom: 0.9rem;
+    }
+    .res-label { font-family: Georgia, serif; color: var(--muted); font-size: 0.88rem; margin-bottom: 0.2rem; }
+    .res-name  {
+      font-family: Georgia, serif;
+      font-size: clamp(1.55rem, 4vw, 2rem);
+      color: var(--accent);
+      margin-bottom: 1.1rem;
+      line-height: 1.2;
+    }
+    .divider { height: 1px; background: var(--border); margin: 1rem 0; }
+    .res-desc { font-size: 0.92rem; line-height: 1.75; color: var(--text); margin-bottom: 1.1rem; }
+
+    .thinker-box {
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-border);
+      border-radius: 6px;
+      padding: 0.95rem 1.1rem;
+      margin-bottom: 0.85rem;
+    }
+    .thinker-name  { font-family: Georgia, serif; color: var(--accent); font-size: 1rem; margin-bottom: 0.3rem; }
+    .thinker-quote { font-style: italic; color: var(--muted); font-size: 0.875rem; line-height: 1.6; }
+
+    .comparison {
+      font-size: 0.82rem;
+      color: var(--muted);
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--border);
+      line-height: 1.65;
+    }
+
+    .share-row { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 460px) {
+      .axes-grid { grid-template-columns: 1fr; }
+      header { padding: 0.8rem 1rem; }
+      .ans-btn { font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Politi<span>Compass</span></div>
+</header>
+
+<!-- ════════════════════════════ INTRO ════════════════════════════ -->
+<div id="screen-intro" class="screen active">
+  <div class="hero">
+    <h1>PolitiCompass</h1>
+    <p>50 afirmações. Descubra onde você está no espectro político.</p>
+  </div>
+
+  <div class="axes-grid">
+    <div class="axis-card">
+      <h3>Eixo Econômico ←→</h3>
+      <p>
+        <strong>Coletivista (esquerda):</strong> Estado forte, redistribuição de renda, controle dos meios de produção.<br><br>
+        <strong>Individualista (direita):</strong> Mercado livre, propriedade privada, intervenção mínima.
+      </p>
+    </div>
+    <div class="axis-card">
+      <h3>Eixo Social ↕</h3>
+      <p>
+        <strong>Autoritário (topo):</strong> Estado regula comportamentos e costumes; ordem coletiva acima das escolhas pessoais.<br><br>
+        <strong>Libertário (base):</strong> Indivíduo decide sobre a própria vida; poder descentralizado.
+      </p>
+    </div>
+  </div>
+
+  <div class="info-box">
+    Responda com sinceridade — não há respostas certas ou erradas. Nenhum dado é coletado ou
+    transmitido: o resultado é calculado localmente no seu navegador e desaparece ao fechar a aba.
+  </div>
+
+  <div style="text-align:center">
+    <button class="btn btn-p btn-lg" onclick="startQuiz()">Iniciar →</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════ QUIZ ════════════════════════════ -->
+<div id="screen-quiz" class="screen">
+  <div class="progress-wrap">
+    <div class="progress-meta">
+      <span id="prog-label">Pergunta 1 de 50</span>
+      <span id="prog-pct">0%</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="prog-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div id="pl-banner" class="pl-banner">
+    <strong>Você está no plenário</strong>
+    Como deputado(a) federal, você vota nos projetos de lei abaixo. Como se posiciona?
+  </div>
+
+  <div class="question-card">
+    <div class="q-tag" id="q-tag">Afirmação</div>
+    <p class="q-text" id="q-text"></p>
+  </div>
+
+  <div class="answers" id="answers"></div>
+
+  <div class="nav-row">
+    <button class="btn btn-s" id="btn-back" onclick="goBack()">← Voltar</button>
+    <button class="btn btn-p ml" id="btn-next" onclick="goNext()">Próxima →</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════ RESULT ════════════════════════════ -->
+<div id="screen-result" class="screen">
+  <div class="map-wrap">
+    <canvas id="map-canvas" width="480" height="480"></canvas>
+    <div class="coords" id="coords"></div>
+  </div>
+
+  <div class="result-card">
+    <div class="res-label">Você é um</div>
+    <div class="res-name" id="res-name"></div>
+    <div class="divider"></div>
+    <p class="res-desc" id="res-desc"></p>
+    <div class="thinker-box">
+      <div class="thinker-name" id="res-thinker"></div>
+      <div class="thinker-quote" id="res-quote"></div>
+    </div>
+    <div class="comparison" id="res-comparison"></div>
+  </div>
+
+  <div class="share-row">
+    <button class="btn btn-p" onclick="downloadImg()">↓ Baixar resultado</button>
+    <button class="btn btn-s" onclick="restartQuiz()">↺ Refazer quiz</button>
+  </div>
+</div>
+
+<script>
+// ================================================================
+//  DATA — QUESTÕES
+// ================================================================
+
+const REGULAR_QS = [
+  {id:1,  texto:"A terra e os recursos naturais pertencem a toda a humanidade, não podem ser propriedade permanente de ninguém.", vetor:{x:-2,y:0}},
+  {id:2,  texto:"Toda riqueza acumulada por um indivíduo foi, em alguma medida, extraída do trabalho de outras pessoas.", vetor:{x:-2,y:0}},
+  {id:3,  texto:"O Estado não tem legitimidade para cobrar impostos — isso é uma forma de coerção disfarçada de lei.", vetor:{x:2,y:-1}},
+  {id:4,  texto:"Empresas estratégicas como energia, água e transporte devem ser controladas pelo governo, não pelo mercado.", vetor:{x:-2,y:1}},
+  {id:5,  texto:"A herança é injusta — ninguém merece riqueza simplesmente por ter nascido na família certa.", vetor:{x:-1,y:0}},
+  {id:6,  texto:"O mercado livre, sem intervenção, é o mecanismo mais eficiente para distribuir recursos numa sociedade.", vetor:{x:2,y:0}},
+  {id:7,  texto:"Bancos centrais e moeda fiduciária são instrumentos de controle do Estado sobre a economia — deveriam ser abolidos.", vetor:{x:2,y:-2}},
+  {id:8,  texto:"É legítimo que o Estado limite o quanto uma pessoa pode acumular de riqueza.", vetor:{x:-2,y:1}},
+  {id:9,  texto:"A propriedade privada só existe porque o Estado a protege — sem coerção estatal, ela não existiria.", vetor:{x:-1,y:0}},
+  {id:10, texto:"Um governo forte e centralizado é necessário para garantir ordem e progresso numa sociedade.", vetor:{x:-1,y:2}},
+  {id:11, texto:"A democracia representativa é uma ilusão — o povo elege, mas quem governa são os interesses do capital.", vetor:{x:-2,y:-1}},
+  {id:12, texto:"Leis só são legítimas quando surgem do consentimento genuíno de todos os governados.", vetor:{x:0,y:-2}},
+  {id:13, texto:"Em situações de crise nacional, o governo tem o direito de suspender liberdades individuais temporariamente.", vetor:{x:0,y:2}},
+  {id:14, texto:"O Estado deveria se limitar exclusivamente a proteger fronteiras, garantir contratos e punir crimes — nada além disso.", vetor:{x:2,y:-1}},
+  {id:15, texto:"Partidos políticos são inevitavelmente corrompidos pelo poder — a democracia direta é superior à representativa.", vetor:{x:0,y:-2}},
+  {id:16, texto:"Um líder forte que toma decisões difíceis vale mais do que um parlamento lento e indeciso.", vetor:{x:0,y:2}},
+  {id:17, texto:"Toda autoridade política que não pode ser revogada pelo povo é ilegítima por definição.", vetor:{x:0,y:-2}},
+  {id:18, texto:"Serviços como segurança pública e justiça poderiam ser providos por empresas privadas com mais eficiência.", vetor:{x:2,y:-2}},
+  {id:19, texto:"O Estado não tem nenhum direito de legislar sobre o que um adulto faz com seu próprio corpo.", vetor:{x:1,y:-2}},
+  {id:20, texto:"O uso de drogas é uma questão de saúde pública, não de moralidade — criminalizar o usuário é um erro.", vetor:{x:0,y:-2}},
+  {id:21, texto:"A família tradicional — pai, mãe e filhos — é o núcleo fundamental da sociedade e deve ser protegida por lei.", vetor:{x:0,y:2}},
+  {id:22, texto:"Nenhuma religião deve influenciar as leis de um Estado — a separação entre igreja e Estado é absoluta.", vetor:{x:0,y:-2}},
+  {id:23, texto:"O porte de armas é um direito individual inalienável — o Estado não pode proibir um cidadão de se defender.", vetor:{x:1,y:-1}},
+  {id:24, texto:"A liberdade de expressão é absoluta — nem discurso de ódio justifica censura pelo Estado.", vetor:{x:1,y:-2}},
+  {id:25, texto:"O comportamento sexual entre adultos consensuais não é assunto do governo nem da sociedade.", vetor:{x:0,y:-2}},
+  {id:26, texto:"Uma sociedade saudável precisa de valores morais compartilhados — o relativismo cultural a enfraquece.", vetor:{x:0,y:2}},
+  {id:27, texto:"A nação é uma comunidade real com identidade, história e valores que merecem ser preservados ativamente.", vetor:{x:0,y:2}},
+  {id:28, texto:"Políticas de cotas e ação afirmativa são formas de discriminação disfarçadas de justiça social.", vetor:{x:1,y:1}},
+  {id:29, texto:"A cultura ocidental não é superior nem inferior a nenhuma outra — todo julgamento de valor entre culturas é etnocentrismo.", vetor:{x:-1,y:-1}},
+  {id:30, texto:"Imigração irrestrita enfraquece a coesão social e ameaça a identidade cultural de um país.", vetor:{x:0,y:2}},
+  {id:31, texto:"A mídia e as universidades são dominadas por uma visão de mundo que suprime perspectivas dissidentes.", vetor:{x:1,y:1}},
+  {id:32, texto:"O progresso histórico exige que tradições obsoletas sejam abandonadas, mesmo que causem desconforto cultural.", vetor:{x:-1,y:-1}},
+  {id:33, texto:"Uma nação tem o direito soberano de decidir quem entra e quem permanece em seu território.", vetor:{x:0,y:2}},
+  {id:34, texto:"Movimentos sociais organizados são a principal força de transformação histórica — não líderes individuais nem mercados.", vetor:{x:-2,y:-1}},
+  {id:35, texto:"Um país tem o direito de intervir militarmente em outro para proteger populações oprimidas por seus próprios governos.", vetor:{x:0,y:2}},
+  {id:36, texto:"Organizações supranacionais como ONU e FMI são instrumentos de dominação das potências sobre os países menores.", vetor:{x:1,y:1}},
+  {id:37, texto:"O patriotismo é uma virtude — amar e priorizar sua nação não é egoísmo, é responsabilidade.", vetor:{x:0,y:2}},
+  {id:38, texto:"Guerras são sempre resultado de interesses econômicos — nunca de valores ou ideologia.", vetor:{x:-2,y:0}},
+  {id:39, texto:"Fronteiras nacionais deveriam ser progressivamente abolidas em direção a uma governança global democrática.", vetor:{x:-1,y:-1}},
+  {id:40, texto:"Um país economicamente forte não precisa de aliados — dependência externa é uma forma de vulnerabilidade estratégica.", vetor:{x:1,y:2}},
+  {id:41, texto:"Sanções econômicas contra países autoritários prejudicam mais a população civil do que os governantes.", vetor:{x:0,y:-1}},
+  {id:42, texto:"Países ricos têm obrigação moral de transferir recursos para países pobres como reparação histórica.", vetor:{x:-2,y:0}},
+  {id:43, texto:"A paz mundial depende de um equilíbrio de poder entre nações — não de instituições internacionais.", vetor:{x:1,y:1}},
+];
+
+const PL_QS = [
+  {id:44, texto:"PL da Renda Básica Universal — Todo cidadão brasileiro, independente de renda ou emprego, recebe R$600 mensais do governo.", vetor:{x:-2,y:1}},
+  {id:45, texto:"PL do Porte de Armas — Cidadãos sem ficha criminal têm direito ao porte de arma de fogo em espaço público.", vetor:{x:1,y:-1}},
+  {id:46, texto:"PL da Semana de 4 Dias — A jornada de trabalho máxima semanal passa de 44 para 32 horas, sem redução de salário.", vetor:{x:-1,y:0}},
+  {id:47, texto:"PL do Imposto sobre Grandes Fortunas — Patrimônios acima de R$50 milhões pagam alíquota anual de 1,5% sobre o excedente.", vetor:{x:-2,y:1}},
+  {id:48, texto:"PL da Maioridade Penal — A maioridade penal é reduzida de 18 para 16 anos para crimes violentos.", vetor:{x:0,y:2}},
+  {id:49, texto:"PL do Ensino Domiciliar — Famílias têm direito legal de educar os filhos em casa, sem obrigação de matrícula escolar.", vetor:{x:1,y:-1}},
+  {id:50, texto:"PL das Cotas no Setor Privado — Empresas com mais de 100 funcionários são obrigadas a manter mínimo de 30% de negros no quadro.", vetor:{x:-1,y:1}},
+];
+
+// ================================================================
+//  DATA — PERFIS
+// ================================================================
+
+const PROFILES = [
+  {
+    nome:"Marxista-Leninista", xMin:-10,xMax:-5,yMin:5,yMax:10,
+    pensador:"Lenin",
+    frase:"O Estado é um instrumento de opressão de uma classe sobre outra.",
+    descricao:"Defende a revolução proletária e o estabelecimento de uma ditadura do proletariado como fase de transição para o comunismo sem classes. Baseia-se nas obras de Marx e Lenin, que via o partido de vanguarda como guia necessário da classe operária. Critica o capitalismo como sistema de exploração estrutural onde a mais-valia é extraída dos trabalhadores pela burguesia. Propõe a coletivização dos meios de produção e o planejamento centralizado da economia pelo Estado. Historicamente materializado na União Soviética, na China Maoísta e em Cuba."
+  },
+  {
+    nome:"Socialista Autoritário", xMin:-5,xMax:-2,yMin:4,yMax:10,
+    pensador:"Fidel Castro",
+    frase:"A história me absolverá.",
+    descricao:"Defende uma economia planejada e controlada pelo Estado como meio de eliminar as desigualdades estruturais do capitalismo. Aceita um governo forte e centralizado como instrumento necessário de transformação social, sem exigir o marxismo-leninismo clássico. Apoia a nacionalização de setores estratégicos, redistribuição de renda e políticas sociais abrangentes financiadas pelo Estado. Critica o mercado livre como sistema incapaz de garantir justiça social por concentrar riqueza inevitavelmente. Encontra-se nos partidos socialistas e trabalhistas que governaram com ampla intervenção estatal ao longo da história."
+  },
+  {
+    nome:"Fascista", xMin:-3,xMax:2,yMin:7,yMax:10,
+    pensador:"Mussolini",
+    frase:"Tudo no Estado, nada fora do Estado, nada contra o Estado.",
+    descricao:"Coloca a nação como organismo superior ao qual o indivíduo deve se subordinar completamente. Rejeita o liberalismo, o marxismo e o parlamentarismo, propondo um Estado totalitário unificado sob liderança carismática. Utiliza o nacionalismo extremo, a glorificação da força e o culto ao líder como pilares ideológicos centrais. Aceita formas de propriedade privada, mas as subordina ao controle e direção do Estado nacional. É o regime político de Mussolini na Itália, com variantes como o nazismo alemão e o falangismo espanhol."
+  },
+  {
+    nome:"Conservador Tradicional", xMin:2,xMax:7,yMin:2,yMax:7,
+    pensador:"Edmund Burke",
+    frase:"A sociedade é uma parceria entre os mortos, os vivos e os ainda por nascer.",
+    descricao:"Valoriza as instituições históricas — família, tradição e religião — como repositórios de sabedoria acumulada por gerações. Desconfia profundamente de reformas radicais e engenharia social, preferindo mudanças orgânicas e graduais testadas pelo tempo. Acredita que a sociedade é uma parceria entre gerações, não um contrato entre indivíduos racionais presentes. Apoia liberdades econômicas moderadas combinadas com padrões morais e responsabilidades comunitárias sólidas. Tem em Edmund Burke seu fundador intelectual, nascido da crítica aos excessos da Revolução Francesa."
+  },
+  {
+    nome:"Nacionalista", xMin:-2,xMax:4,yMin:4,yMax:8,
+    pensador:"Bismarck",
+    frase:"As grandes questões do tempo não se resolvem com discursos, mas com ferro e sangue.",
+    descricao:"Coloca a identidade, soberania e o interesse da nação como valores políticos supremos que superam ideologias de classe. Desconfia da globalização, de organismos supranacionais e da imigração irrestrita como ameaças à autodeterminação nacional. Defende fronteiras claras, controle da imigração e políticas que priorizem os cidadãos nacionais em todas as esferas. Pode variar do patriotismo moderado ao chauvinismo agressivo dependendo do contexto histórico e cultural. Tende a aceitar um Estado forte para proteger e promover a identidade e os interesses da nação."
+  },
+  {
+    nome:"Neoconservador", xMin:3,xMax:8,yMin:3,yMax:7,
+    pensador:"Irving Kristol",
+    frase:"Um neoconservador é um liberal que foi assaltado pela realidade.",
+    descricao:"Acredita que os valores liberais ocidentais devem ser ativamente exportados ao mundo, inclusive por meios militares quando necessário. Surgiu nos EUA como reação ao comunismo e à contracultura dos anos 1960, combinando anticomunismo com ativismo internacional. Apoia mercados livres e democracia, mas aceita um Estado robusto em defesa e política externa, rejeitando o isolacionismo. Diferencia-se do conservadorismo clássico pelo ativismo intervencionista e pela menor ênfase nas tradições culturais locais. Encontrou seu auge intelectual e político na era Reagan e nas guerras do Afeganistão e Iraque."
+  },
+  {
+    nome:"Anarcocomunista", xMin:-10,xMax:-5,yMin:-10,yMax:-5,
+    pensador:"Kropotkin",
+    frase:"O apoio mútuo é tão importante para a evolução quanto a competição.",
+    descricao:"Rejeita simultaneamente o Estado e o capitalismo, propondo comunidades autogestionárias baseadas em cooperação voluntária. Acredita que toda hierarquia é ilegítima e que a abolição do Estado deve ser imediata, sem fase de transição socialista. Baseia-se em Kropotkin, Bakunin e Emma Goldman, que viam o apoio mútuo como lei fundamental da vida social. Propõe federações de comunas autônomas que coordenam voluntariamente sem coerção estatal nem mercados capitalistas. Tem tradição histórica nos movimentos operários do século XIX e nas milícias anarquistas da Guerra Civil Espanhola."
+  },
+  {
+    nome:"Socialista Libertário", xMin:-5,xMax:-2,yMin:-5,yMax:-2,
+    pensador:"Rosa Luxemburgo",
+    frase:"Quem não se move não percebe suas correntes.",
+    descricao:"Combina a análise socialista da exploração capitalista com a rejeição libertária de qualquer forma de dominação e hierarquia. Defende a autogestão dos trabalhadores, cooperativas, conselhos operários e democracia participativa direta. Critica tanto o capitalismo de mercado quanto o socialismo burocrático de Estado como formas diferentes de dominação. Influenciado por Rosa Luxemburgo, que via a democracia de base e a ação espontânea das massas como essenciais ao socialismo. Acredita que emancipação genuína exige liberdade política e igualdade econômica de forma simultânea e indissociável."
+  },
+  {
+    nome:"Anarcocapitalista", xMin:7,xMax:10,yMin:-10,yMax:-7,
+    pensador:"Murray Rothbard",
+    frase:"O Estado é uma gangue de ladrões em grande escala.",
+    descricao:"Defende a abolição total do Estado e sua substituição por mercados voluntários para absolutamente todos os serviços, incluindo segurança e justiça. Acredita que toda coerção — incluindo impostos e leis estatais — é moralmente ilegítima, e que apenas trocas voluntárias têm legitimidade ética. Desenvolvido por Murray Rothbard a partir da economia austríaca e da teoria dos direitos naturais de propriedade. Propõe que agências de proteção privadas em competição seriam mais eficientes e menos abusivas que monopólios estatais. É a forma mais radical do libertarismo, rejeitando qualquer papel para o Estado na sociedade humana."
+  },
+  {
+    nome:"Minarquista", xMin:5,xMax:9,yMin:-7,yMax:-3,
+    pensador:"Ayn Rand",
+    frase:"O único propósito do governo é proteger os direitos individuais.",
+    descricao:"Aceita um Estado absolutamente mínimo — o 'Estado-vigia' — restrito a proteger direitos individuais, garantir contratos e punir crimes. Diferencia-se do anarcocapitalismo por acreditar que alguma estrutura estatal mínima é necessária e legítima para prevenir o caos social. Fortemente influenciado por Ayn Rand e seu Objetivismo, que celebra o egoísmo racional e a criatividade individual como valores supremos. Rejeita qualquer redistribuição compulsória de renda como escravidão parcial dos produtivos em favor dos não-produtivos. Vê toda intervenção estatal além do mínimo indispensável como abuso de poder contra os direitos naturais do indivíduo."
+  },
+  {
+    nome:"Libertário Clássico", xMin:3,xMax:7,yMin:-5,yMax:-2,
+    pensador:"Friedrich Hayek",
+    frase:"A liberdade não é simplesmente um bem que queremos — é a condição de todos os outros bens.",
+    descricao:"Defende liberdades civis amplas e intervenção econômica mínima como pilares de uma sociedade próspera e justa. Influenciado decisivamente por Hayek, que via a ordem espontânea dos mercados como superior a qualquer planejamento centralizado. Apoia a democracia constitucional com fortes proteções aos direitos individuais contra maiorias temporárias. Critica o socialismo não apenas como ineficiente, mas como caminho inevitável para a servidão e o autoritarismo. Aceita algumas funções estatais básicas, mas desconfia da expansão progressiva do governo em todas as áreas da vida."
+  },
+  {
+    nome:"Liberal Clássico", xMin:2,xMax:6,yMin:-3,yMax:2,
+    pensador:"John Locke",
+    frase:"Os homens nascem livres e iguais — o poder político vem do consentimento dos governados.",
+    descricao:"Defende os direitos naturais inalienáveis do indivíduo — vida, liberdade e propriedade — como fundamentos de qualquer ordem política. Acredita que o poder político só é legítimo quando nasce do consentimento dos governados, não da tradição ou da força. Influenciado por Locke e os iluministas que moldaram as revoluções americana e francesa e o constitucionalismo moderno. Apoia separação de poderes, proteções constitucionais e mercados relativamente livres com Estado de direito sólido. É a matriz intelectual do liberalismo em suas diversas vertentes contemporâneas ao redor do mundo."
+  },
+  {
+    nome:"Social-Democrata", xMin:-4,xMax:0,yMin:-2,yMax:3,
+    pensador:"John Rawls",
+    frase:"Injustiças sociais e econômicas só são aceitáveis se beneficiam os mais desfavorecidos.",
+    descricao:"Aceita a economia de mercado como mecanismo eficiente, mas defende forte intervenção estatal para corrigir desigualdades estruturais. Apoia sistemas robustos de saúde universal, educação pública e previdência social financiados por impostos progressivos. Baseado em Rawls, acredita que desigualdades só são justas se beneficiam os membros mais desfavorecidos da sociedade. Rejeita tanto o socialismo autoritário quanto o laissez-faire como modelos capazes de garantir justiça social real. É o modelo dominante nos países nórdicos e a base teórica dos grandes partidos trabalhistas europeus."
+  },
+  {
+    nome:"Progressista Liberal", xMin:-2,xMax:2,yMin:-3,yMax:1,
+    pensador:"John Stuart Mill",
+    frase:"O único propósito do poder sobre qualquer membro de uma comunidade civilizada é impedir dano a outros.",
+    descricao:"Defende a expansão contínua dos direitos individuais e a eliminação de discriminações históricas de gênero, raça e orientação sexual. Apoia a economia de mercado regulada pelo Estado para corrigir falhas e proteger grupos historicamente vulneráveis. Influenciado por Mill, acredita que a liberdade individual só termina onde começa o dano concreto a outros indivíduos. Prioriza inclusão social, direitos civis, diversidade cultural e proteção ambiental como valores políticos fundamentais. Tende a apoiar ação afirmativa, regulação ambiental e expansão dos direitos de minorias como instrumentos de justiça."
+  },
+  {
+    nome:"Centrista", xMin:-2,xMax:2,yMin:-2,yMax:2,
+    pensador:"—",
+    frase:"A virtude está no meio.",
+    descricao:"Posiciona-se deliberadamente no equilíbrio entre as forças políticas, rejeitando os extremos ideológicos de esquerda e de direita. Acredita que as melhores soluções surgem do pragmatismo, do diálogo e do equilíbrio entre perspectivas políticas diversas. Tende a apoiar mercados regulados, democracia representativa e reformas graduais sustentadas por amplo consenso. Critica a polarização política como obstáculo à governança eficaz e ao bem-estar coletivo da sociedade. A posição centrista pode refletir convicções genuínas sobre moderação ou simplesmente a média de opiniões diversas."
+  },
+];
+
+const THINKERS = [
+  { name:'Lenin',       x:-9,  y:8  },
+  { name:'Kropotkin',   x:-8,  y:-8 },
+  { name:'Mussolini',   x:-1,  y:9  },
+  { name:'Burke',       x:4,   y:5  },
+  { name:'Bismarck',    x:1,   y:7  },
+  { name:'Rothbard',    x:9,   y:-9 },
+  { name:'Hayek',       x:6,   y:-3 },
+  { name:'Rawls',       x:-2,  y:1  },
+  { name:'Mill',        x:1,   y:-2 },
+];
+
+const ANS_REGULAR = [
+  {label:'Discordo totalmente', val:-2},
+  {label:'Discordo',            val:-1},
+  {label:'Neutro',              val:0 },
+  {label:'Concordo',            val:1 },
+  {label:'Concordo totalmente', val:2 },
+];
+
+const ANS_PL = [
+  {label:'Rejeito totalmente', val:-2},
+  {label:'Rejeito',            val:-1},
+  {label:'Abstenho',           val:0 },
+  {label:'Aprovo',             val:1 },
+  {label:'Aprovo totalmente',  val:2 },
+];
+
+// ================================================================
+//  STATE
+// ================================================================
+
+let questions = [];   // array ordenado da sessão
+let chosen    = {};   // id → value
+let idx       = 0;
+
+// ================================================================
+//  UTILS
+// ================================================================
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function save() {
+  sessionStorage.setItem('pc_chosen', JSON.stringify(chosen));
+  sessionStorage.setItem('pc_idx',    idx);
+  sessionStorage.setItem('pc_order',  JSON.stringify(questions.map(q => q.id)));
+}
+
+function load() {
+  const c = sessionStorage.getItem('pc_chosen');
+  const i = sessionStorage.getItem('pc_idx');
+  const o = sessionStorage.getItem('pc_order');
+  if (!c || !o) return false;
+  chosen = JSON.parse(c);
+  idx    = parseInt(i) || 0;
+  const map = Object.fromEntries([...REGULAR_QS, ...PL_QS].map(q => [q.id, q]));
+  questions = JSON.parse(o).map(id => map[id]).filter(Boolean);
+  return questions.length > 0;
+}
+
+// ================================================================
+//  PERFIL
+// ================================================================
+
+function findProfile(x, y) {
+  const distCenter = p =>
+    Math.hypot(x - (p.xMin + p.xMax) / 2, y - (p.yMin + p.yMax) / 2);
+
+  const matches = PROFILES.filter(
+    p => x >= p.xMin && x <= p.xMax && y >= p.yMin && y <= p.yMax
+  );
+  const pool = matches.length ? matches : PROFILES;
+  return pool.reduce((best, p) => distCenter(p) < distCenter(best) ? p : best);
+}
+
+// ================================================================
+//  PONTUAÇÃO
+// ================================================================
+
+function calcScores() {
+  let rx = 0, ry = 0;
+  questions.forEach(q => {
+    const v = chosen[q.id];
+    if (v !== undefined) { rx += q.vetor.x * v; ry += q.vetor.y * v; }
+  });
+  const allQ = [...REGULAR_QS, ...PL_QS];
+  const mx = allQ.reduce((s, q) => s + Math.abs(q.vetor.x) * 2, 0);
+  const my = allQ.reduce((s, q) => s + Math.abs(q.vetor.y) * 2, 0);
+  return { x: mx ? (rx / mx) * 10 : 0, y: my ? (ry / my) * 10 : 0 };
+}
+
+// ================================================================
+//  MAPA
+// ================================================================
+
+function drawMap(canvas, ux, uy) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pad = 48;
+  const mw = W - pad * 2, mh = H - pad * 2;
+
+  // Fundo
+  ctx.fillStyle = '#08111f';
+  ctx.fillRect(0, 0, W, H);
+
+  // Gradiente bilinear 4 cores por quadrante
+  const img = ctx.createImageData(mw, mh);
+  const d   = img.data;
+  const TL  = [139, 0,   0  ];   // Autoritário + Coletivista  → vermelho
+  const TR  = [139, 69,  19 ];   // Autoritário + Individualista → marrom
+  const BL  = [0,   100, 0  ];   // Libertário  + Coletivista  → verde
+  const BR  = [0,   0,   139];   // Libertário  + Individualista → azul
+
+  for (let py = 0; py < mh; py++) {
+    for (let px = 0; px < mw; px++) {
+      const tx = px / (mw - 1), ty = py / (mh - 1);
+      const w00=(1-tx)*(1-ty), w10=tx*(1-ty), w01=(1-tx)*ty, w11=tx*ty;
+      const i = (py * mw + px) * 4;
+      d[i]   = TL[0]*w00 + TR[0]*w10 + BL[0]*w01 + BR[0]*w11;
+      d[i+1] = TL[1]*w00 + TR[1]*w10 + BL[1]*w01 + BR[1]*w11;
+      d[i+2] = TL[2]*w00 + TR[2]*w10 + BL[2]*w01 + BR[2]*w11;
+      d[i+3] = 215;
+    }
+  }
+  ctx.putImageData(img, pad, pad);
+
+  // Conversão de coordenadas normalizadas [-10,10] para canvas
+  // X: -10=esquerda, +10=direita | Y: -10=baixo(libertário), +10=cima(autoritário)
+  const tc = (nx, ny) => ({
+    cx: pad + ((nx + 10) / 20) * mw,
+    cy: pad + ((10 - ny) / 20) * mh,
+  });
+
+  // Grade
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+  ctx.lineWidth = 1;
+  for (let v = -8; v <= 8; v += 2) {
+    if (v === 0) continue;
+    const {cx} = tc(v, 0); ctx.beginPath(); ctx.moveTo(cx, pad); ctx.lineTo(cx, pad+mh); ctx.stroke();
+    const {cy} = tc(0, v); ctx.beginPath(); ctx.moveTo(pad, cy); ctx.lineTo(pad+mw, cy); ctx.stroke();
+  }
+
+  // Eixos centrais
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.5;
+  const {cy: ay} = tc(0, 0);
+  ctx.beginPath(); ctx.moveTo(pad, ay); ctx.lineTo(pad+mw, ay); ctx.stroke();
+  const {cx: ax} = tc(0, 0);
+  ctx.beginPath(); ctx.moveTo(ax, pad); ctx.lineTo(ax, pad+mh); ctx.stroke();
+
+  // Labels dos eixos
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.font = '11px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('AUTORITÁRIO',    pad + mw/2, pad - 14);
+  ctx.fillText('LIBERTÁRIO',     pad + mw/2, pad + mh + 22);
+  ctx.textAlign = 'left';
+  ctx.fillText('COLETIVISTA',    4,      pad + mh/2 + 4);
+  ctx.textAlign = 'right';
+  ctx.fillText('INDIVIDUALISTA', W - 4,  pad + mh/2 + 4);
+
+  // Labels dos quadrantes
+  ctx.font = '9px Segoe UI, sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.textAlign = 'left';  ctx.fillText('Soc. Autoritário', pad + 6, pad + 14);
+  ctx.textAlign = 'right'; ctx.fillText('Conservador',      pad+mw-6, pad + 14);
+  ctx.textAlign = 'left';  ctx.fillText('Anarco-Comunista', pad + 6, pad+mh - 7);
+  ctx.textAlign = 'right'; ctx.fillText('Libertário',       pad+mw-6, pad+mh - 7);
+
+  // Pensadores históricos
+  THINKERS.forEach(t => {
+    const {cx, cy} = tc(t.x, t.y);
+    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(200,200,200,0.6)'; ctx.fill();
+    ctx.fillStyle = 'rgba(215,215,215,0.8)';
+    ctx.font = '9px Segoe UI, sans-serif';
+    const toRight = cx <= ax;
+    ctx.textAlign = toRight ? 'left' : 'right';
+    ctx.fillText(t.name, toRight ? cx + 7 : cx - 7, cy - 5);
+  });
+
+  // Ponto do usuário — glow
+  const {cx: ucx, cy: ucy} = tc(ux, uy);
+  const glow = ctx.createRadialGradient(ucx, ucy, 0, ucx, ucy, 24);
+  glow.addColorStop(0, 'rgba(74,158,255,0.55)');
+  glow.addColorStop(1, 'rgba(74,158,255,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(ucx, ucy, 24, 0, Math.PI * 2); ctx.fill();
+
+  // Linhas tracejadas até os eixos
+  ctx.strokeStyle = 'rgba(74,158,255,0.25)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 5]);
+  ctx.beginPath(); ctx.moveTo(ucx, ucy); ctx.lineTo(ucx, ay); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ucx, ucy); ctx.lineTo(ax, ucy); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Ponto principal
+  ctx.beginPath(); ctx.arc(ucx, ucy, 8, 0, Math.PI * 2);
+  ctx.fillStyle = '#4a9eff'; ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+}
+
+// ================================================================
+//  NAVEGAÇÃO
+// ================================================================
+
+function go(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ================================================================
+//  QUIZ
+// ================================================================
+
+function startQuiz() {
+  questions = [...shuffle(REGULAR_QS), ...shuffle(PL_QS)];
+  chosen = {};
+  idx = 0;
+  save();
+  go('screen-quiz');
+  render();
+}
+
+function render() {
+  const q     = questions[idx];
+  const total = questions.length;
+  const isPL  = idx >= REGULAR_QS.length;
+  const opts  = isPL ? ANS_PL : ANS_REGULAR;
+
+  // Progresso
+  document.getElementById('prog-label').textContent = `Pergunta ${idx + 1} de ${total}`;
+  const pct = Math.round((idx / total) * 100);
+  document.getElementById('prog-pct').textContent  = pct + '%';
+  document.getElementById('prog-fill').style.width = pct + '%';
+
+  // Banner PL
+  document.getElementById('pl-banner').style.display = isPL ? 'block' : 'none';
+
+  // Tag e texto
+  const tag = document.getElementById('q-tag');
+  if (isPL) {
+    tag.textContent = '🏛 Projeto de Lei — Plenário';
+    tag.style.color = '#e0c068';
+  } else {
+    tag.textContent = `Afirmação ${idx + 1} de ${REGULAR_QS.length}`;
+    tag.style.color = '';
+  }
+  document.getElementById('q-text').textContent = q.texto;
+
+  // Opções de resposta
+  const container = document.getElementById('answers');
+  container.innerHTML = '';
+  opts.forEach(o => {
+    const btn = document.createElement('button');
+    btn.className = 'ans-btn' + (chosen[q.id] === o.val ? ' sel' : '');
+    btn.innerHTML = `<span class="dot"></span>${o.label}`;
+    btn.onclick = () => pick(o.val);
+    container.appendChild(btn);
+  });
+
+  // Botões de navegação
+  document.getElementById('btn-back').disabled = idx === 0;
+  const next = document.getElementById('btn-next');
+  next.textContent = idx === total - 1 ? 'Ver resultado →' : 'Próxima →';
+  next.disabled = chosen[q.id] === undefined;
+}
+
+function pick(val) {
+  chosen[questions[idx].id] = val;
+  save();
+
+  const opts = idx >= REGULAR_QS.length ? ANS_PL : ANS_REGULAR;
+  document.querySelectorAll('.ans-btn').forEach((btn, i) => {
+    btn.classList.toggle('sel', opts[i].val === val);
+  });
+  document.getElementById('btn-next').disabled = false;
+}
+
+function goNext() {
+  if (chosen[questions[idx].id] === undefined) return;
+  if (idx === questions.length - 1) { showResult(); return; }
+  idx++;
+  save();
+  render();
+}
+
+function goBack() {
+  if (idx === 0) return;
+  idx--;
+  save();
+  render();
+}
+
+// ================================================================
+//  RESULTADO
+// ================================================================
+
+let _result = null;
+
+function showResult() {
+  const { x, y } = calcScores();
+  const profile   = findProfile(x, y);
+  _result = { x, y, profile };
+
+  go('screen-result');
+
+  // Canvas responsivo
+  const canvas = document.getElementById('map-canvas');
+  const size   = Math.min(480, canvas.parentElement.clientWidth - 32);
+  canvas.width = size; canvas.height = size;
+  drawMap(canvas, x, y);
+
+  // Coordenadas
+  const lx = x >= 0 ? 'Individualista' : 'Coletivista';
+  const ly = y >= 0 ? 'Autoritário'    : 'Libertário';
+  document.getElementById('coords').textContent =
+    `${lx} ${Math.abs(x).toFixed(1)}  ·  ${ly} ${Math.abs(y).toFixed(1)}`;
+
+  // Perfil
+  document.getElementById('res-name').textContent    = profile.nome;
+  document.getElementById('res-desc').textContent    = profile.descricao;
+  if (profile.pensador === '—') {
+    document.getElementById('res-thinker').textContent = 'Pensador de referência';
+    document.getElementById('res-quote').textContent   = 'Este perfil não possui um pensador canônico de referência.';
+  } else {
+    document.getElementById('res-thinker').textContent = `Pensador de referência: ${profile.pensador}`;
+    document.getElementById('res-quote').textContent   = `"${profile.frase}"`;
+  }
+
+  // Comparação com pensadores próximos
+  const sorted = [...THINKERS]
+    .map(t => ({ ...t, d: Math.hypot(x - t.x, y - t.y) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3);
+
+  const labels = sorted.map(t => {
+    const dx = t.x - x, dy = t.y - y;
+    const dir = Math.abs(dy) > Math.abs(dx)
+      ? (dy > 0 ? 'mais autoritário' : 'mais libertário')
+      : (dx > 0 ? 'mais individualista' : 'mais coletivista');
+    return `${t.name} (${dir})`;
+  });
+  document.getElementById('res-comparison').textContent =
+    'Sua posição é próxima de: ' + labels.join(' · ');
+}
+
+// ================================================================
+//  DOWNLOAD
+// ================================================================
+
+function wrapText(ctx, text, cx, y, maxW, lineH) {
+  const words = text.split(' ');
+  let line = '';
+  for (const word of words) {
+    const test = line ? line + ' ' + word : word;
+    if (ctx.measureText(test).width > maxW && line) {
+      ctx.fillText(line, cx, y);
+      line = word;
+      y += lineH;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, cx, y);
+}
+
+function downloadImg() {
+  if (!_result) return;
+  const { x, y, profile } = _result;
+
+  const sc  = document.createElement('canvas');
+  sc.width  = 600;
+  sc.height = 740;
+  const ctx = sc.getContext('2d');
+
+  // Fundo
+  ctx.fillStyle = '#0a1628'; ctx.fillRect(0, 0, 600, 740);
+
+  // Cabeçalho
+  ctx.fillStyle = '#0f2040'; ctx.fillRect(0, 0, 600, 56);
+  ctx.fillStyle = '#C9A84C'; ctx.fillRect(0, 54, 600, 2);
+  ctx.font = 'bold 22px Georgia, serif';
+  ctx.fillStyle = '#C9A84C'; ctx.textAlign = 'center';
+  ctx.fillText('PolitiCompass', 300, 38);
+
+  // Mapa
+  const mc = document.createElement('canvas');
+  mc.width = 480; mc.height = 480;
+  drawMap(mc, x, y);
+  ctx.drawImage(mc, 60, 68, 480, 480);
+
+  // Nome do perfil
+  ctx.font = 'bold 20px Georgia, serif';
+  ctx.fillStyle = '#C9A84C'; ctx.textAlign = 'center';
+  ctx.fillText(`Você é um ${profile.nome}`, 300, 578);
+
+  // Coordenadas
+  const lx = x >= 0 ? 'Individualista' : 'Coletivista';
+  const ly = y >= 0 ? 'Autoritário'    : 'Libertário';
+  ctx.font = '13px Segoe UI, sans-serif';
+  ctx.fillStyle = '#7a8ba8';
+  ctx.fillText(`${lx} ${Math.abs(x).toFixed(1)}  ·  ${ly} ${Math.abs(y).toFixed(1)}`, 300, 606);
+
+  // Frase do pensador
+  ctx.font = 'italic 12px Georgia, serif';
+  ctx.fillStyle = 'rgba(201,168,76,0.65)';
+  wrapText(ctx, `"${profile.frase}"`, 300, 636, 500, 18);
+
+  // Rodapé
+  ctx.font = '11px Segoe UI, sans-serif';
+  ctx.fillStyle = '#2a4070';
+  ctx.fillText('Qual é o seu posicionamento? Faça o quiz.', 300, 722);
+
+  sc.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const a   = document.createElement('a');
+    a.href     = url;
+    a.download = `politicompass-${profile.nome.toLowerCase().replace(/\s+/g, '-')}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+}
+
+// ================================================================
+//  REINICIAR
+// ================================================================
+
+function restartQuiz() {
+  sessionStorage.clear();
+  go('screen-intro');
+}
+
+// ================================================================
+//  INIT — restaura sessão salva
+// ================================================================
+
+if (load() && idx > 0) {
+  go('screen-quiz');
+  render();
+}
+</script>
+</body>
+</html>
